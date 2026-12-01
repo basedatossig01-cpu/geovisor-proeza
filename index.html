@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d5b3a">
+<title>Geovisor Territorial PROEZA</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<style>
+:root{
+  --verde:#1d5b3a; --verde2:#2e7d4f; --fondo:#f3f5f2; --borde:#dde3dc; --texto:#1f2a24; --suave:#66736b;
+  --c-falta:#8a99a8; --c-esperar:#e9b10a; --c-monitorear:#e4572e; --c-repo:#c2185b; --c-deser:#7b2cbf;
+  --c-seg:#b71c1c; --c-verif:#2a9d8f; --c-noimpl:#5c6770; --c-proc:#a7b0b8; --c-inact:#c9ced3;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--texto);background:var(--fondo);font-size:14px}
+button{font:inherit;cursor:pointer}
+#app{display:flex;flex-direction:column;height:100%}
+header{background:var(--verde);color:#fff;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{font-size:11.5px;opacity:.85}
+header .sp{flex:1}
+header button{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:5px 10px;font-size:12.5px}
+.barra{background:#fff;border-bottom:1px solid var(--borde);padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;background:#eef1ed;border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;padding:6px 12px;border-radius:8px;font-size:13px;color:var(--suave);font-weight:550}
+.seg button.on{background:#fff;color:var(--verde);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg.peq button{padding:4px 9px;font-size:12px}
+.carga{margin-left:auto;border:1.5px solid var(--c-monitorear);color:var(--c-monitorear);background:#fff;border-radius:10px;padding:5px 11px;font-weight:650;font-size:13px}
+.carga.on{background:var(--c-monitorear);color:#fff}
+.tarjetas{display:flex;gap:8px;padding:10px 12px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--borde);scrollbar-width:thin}
+.tj{flex:0 0 auto;min-width:128px;max-width:170px;text-align:left;background:#fff;border:1px solid var(--borde);border-top:4px solid var(--c);border-radius:10px;padding:7px 10px 8px;transition:.12s}
+.tj:hover{box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.tj.on{background:color-mix(in srgb,var(--c) 12%,#fff);border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}
+.tj.vacia{opacity:.45}
+.tj .n{font-size:22px;font-weight:700;line-height:1.1}
+.tj .t{font-size:12.5px;font-weight:600;margin-top:1px}
+.tj .r{font-size:11px;color:var(--suave);margin-top:2px}
+.tj .x{font-size:11px;margin-top:3px;color:var(--texto)}
+.filtros{display:flex;gap:6px;padding:8px 12px;flex-wrap:wrap;background:var(--fondo);border-bottom:1px solid var(--borde);align-items:center}
+.filtros select,.filtros input{border:1px solid var(--borde);border-radius:8px;padding:6px 8px;background:#fff;font:inherit;font-size:13px;max-width:190px}
+.filtros input{min-width:200px}
+.filtros .lim{border:0;background:none;color:var(--verde);text-decoration:underline;font-size:12.5px}
+#togFiltros{display:none}
+main{flex:1;display:flex;min-height:0;position:relative}
+#mapa{flex:1;min-width:0}
+#panel{width:400px;max-width:44%;display:flex;flex-direction:column;background:#fff;border-left:1px solid var(--borde);min-height:0}
+.phead{padding:9px 12px;border-bottom:1px solid var(--borde);display:flex;align-items:center;gap:8px}
+.phead b{font-size:14px}
+.phead .sp{flex:1}
+.phead button{border:1px solid var(--borde);background:#fff;border-radius:8px;padding:4px 9px;font-size:12px}
+#motivos{border-bottom:1px solid var(--borde);padding:8px 12px;display:none;background:#fbfbfa}
+#motivos h4{margin:0 0 6px;font-size:12px;color:var(--suave);font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.mot{display:flex;justify-content:space-between;gap:8px;width:100%;border:0;background:none;text-align:left;padding:4px 6px;border-radius:6px;font-size:12.5px}
+.mot:hover{background:#eef1ed}.mot.on{background:#fde7e7;font-weight:600}
+.mot span:last-child{color:var(--suave);font-variant-numeric:tabular-nums}
+#lista{flex:1;overflow-y:auto}
+.fila{display:flex;gap:10px;padding:9px 12px;border-bottom:1px solid #eef1ed;cursor:pointer;align-items:flex-start}
+.fila:hover{background:#f6f8f5}
+.fila .pt{width:10px;height:10px;border-radius:50%;margin-top:4px;flex:0 0 auto}
+.fila .nm{font-weight:600;font-size:13.5px}
+.fila .meta{font-size:12px;color:var(--suave);margin-top:1px}
+.fila .est{font-size:11.5px;margin-top:3px}
+.fila .dias{margin-left:auto;text-align:right;font-size:12px;color:var(--suave);white-space:nowrap}
+.fila .dias b{display:block;font-size:17px;color:var(--texto)}
+.mas{display:block;margin:10px auto;border:1px solid var(--borde);background:#fff;border-radius:8px;padding:6px 14px}
+.chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600;color:#fff;background:var(--c)}
+.chip.sem{background:#fff;color:#8a6500;border:1px solid #e9b10a}
+.chip.alerta{background:#fff;color:#b71c1c;border:1px solid #b71c1c}
+#ficha{position:absolute;top:0;right:0;bottom:0;width:400px;max-width:100%;background:#fff;border-left:1px solid var(--borde);box-shadow:-4px 0 18px rgba(0,0,0,.1);z-index:1000;display:none;flex-direction:column}
+#ficha.on{display:flex}
+#ficha .fh{padding:12px 14px;border-bottom:1px solid var(--borde);border-top:5px solid var(--c)}
+#ficha .fh h2{margin:0;font-size:16px}
+#ficha .fh .cerrar{float:right;border:0;background:#eef1ed;border-radius:50%;width:30px;height:30px;font-size:16px}
+#ficha .fb{overflow-y:auto;padding:4px 14px 18px}
+#ficha h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--suave);margin:14px 0 5px}
+#ficha dl{display:grid;grid-template-columns:118px 1fr;gap:3px 10px;margin:0;font-size:13px}
+#ficha dt{color:var(--suave)}#ficha dd{margin:0}
+#ficha ul{margin:2px 0;padding-left:18px;font-size:13px}
+.acc{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.acc a,.acc button{flex:1 1 auto;text-align:center;text-decoration:none;border:1px solid var(--verde);color:var(--verde);background:#fff;border-radius:9px;padding:8px 10px;font-weight:600;font-size:13px}
+.acc a.pri{background:var(--verde);color:#fff}
+#carga{position:fixed;inset:0;background:var(--fondo);z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px}
+#carga .box{background:#fff;border:1px solid var(--borde);border-radius:14px;padding:26px;max-width:440px;width:100%;text-align:center}
+#carga h2{margin:0 0 6px;color:var(--verde)}
+#carga p{color:var(--suave);font-size:13.5px;margin:6px 0 16px}
+#carga input[type=password]{width:100%;border:1px solid var(--borde);border-radius:9px;padding:11px;font:inherit;font-size:15px}
+#carga .rec{margin:10px 0 4px;font-size:13px;color:var(--suave)}
+#carga .ent{width:100%;background:var(--verde);color:#fff;border:0;border-radius:10px;padding:12px;font-weight:650;margin-top:8px}
+#carga .manual{margin-top:18px;font-size:12px}#carga .manual a{color:var(--suave)}
+#carga input[type=file]{display:none}
+#carga .msg{margin-top:12px;font-size:13px;min-height:18px}
+#carga .msg.err{color:#b71c1c}
+#tabs{display:none}
+.leaflet-container{font:inherit}
+.btn-mapa{background:#fff;border:0;width:34px;height:34px;font-size:17px;line-height:34px;text-align:center;cursor:pointer}
+.mc{background:rgba(29,91,58,.18);border-radius:50%}
+.mc div{background:rgba(29,91,58,.85);color:#fff;border-radius:50%;width:30px;height:30px;margin:5px;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700}
+.leyenda{background:#fff;padding:7px 9px;border-radius:8px;box-shadow:0 1px 5px rgba(0,0,0,.2);font-size:11.5px;line-height:1.55}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+@media (max-width:900px){
+  .tj{min-width:112px}.tj .n{font-size:20px}
+  #togFiltros{display:inline-block;border:1px solid var(--borde);background:#fff;border-radius:8px;padding:5px 10px;font-size:12.5px}
+  .filtros{display:none}.filtros.abierto{display:flex}
+  .filtros select,.filtros input{flex:1 1 45%;max-width:none;min-width:0}
+  #panel{position:absolute;inset:0;width:auto;max-width:none;z-index:500;display:none;border-left:0}
+  #panel.on{display:flex}
+  #tabs{display:flex;background:#fff;border-top:1px solid var(--borde);padding-bottom:env(safe-area-inset-bottom)}
+  #tabs button{flex:1;border:0;background:none;padding:11px;font-weight:600;color:var(--suave)}
+  #tabs button.on{color:var(--verde);box-shadow:inset 0 3px 0 var(--verde)}
+  #ficha{width:100%;top:auto;height:82%;border-radius:16px 16px 0 0;border-left:0}
+  .carga{margin-left:0}
+  header{flex-wrap:nowrap;padding:7px 10px}header h1{font-size:15px}header .sub{font-size:10.5px}
+  header button{padding:4px 8px;font-size:11.5px;white-space:nowrap}
+  #motivos{max-height:150px;overflow-y:auto}
+  .barra{padding:6px 10px;gap:6px}.seg button{padding:5px 9px}
+  .leyenda{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1>Geovisor Territorial PROEZA</h1>
+      <div class="sub" id="subt">—</div>
+    </div>
+    <div class="sp"></div>
+    <button id="btnCambiar" title="Buscar si hay un listado más nuevo">Actualizar</button>
+  </header>
+  <div class="barra">
+    <div class="seg" id="segModulo">
+      <button data-m="TODAS" class="on">Todas</button>
+      <button data-m="PLANT">Plantación</button>
+      <button data-m="MANT">Mantenimiento</button>
+    </div>
+    <div class="seg peq" id="segMant" style="display:none">
+      <button data-s="" class="on">Todos</button>
+      <button data-s="Mantenimiento Año 1.1">1.1</button>
+      <button data-s="Mantenimiento Año 1.2">1.2</button>
+      <button data-s="Mantenimiento Año 2">Año 2</button>
+    </div>
+    <button id="togFiltros">Filtros</button>
+    <button class="carga" id="btnCarga" title="A monitorear + Monitorear reposición + Posible deserción">Carga del equipo: <span id="nCarga">0</span></button>
+  </div>
+  <div class="tarjetas" id="tarjetas"></div>
+  <div class="filtros" id="filtros">
+    <input id="fBuscar" type="search" placeholder="Buscar nombre o cédula…">
+    <select id="fDep"></select>
+    <select id="fDis"></select>
+    <select id="fEmp"></select>
+    <select id="fLote"></select>
+    <select id="fMod"></select>
+    <button class="lim" id="btnLimpiar">Limpiar filtros</button>
+  </div>
+  <main>
+    <div id="mapa"></div>
+    <section id="panel">
+      <div class="phead"><b id="tLista">Participantes</b><span class="sp"></span><button id="btnExport">Exportar CSV</button></div>
+      <div id="motivos"></div>
+      <div id="lista"></div>
+    </section>
+    <aside id="ficha"></aside>
+  </main>
+  <nav id="tabs"><button data-t="mapa" class="on">Mapa</button><button data-t="lista">Listado (<span id="nTab">0</span>)</button></nav>
+</div>
+
+<div id="carga">
+  <div class="box">
+    <h2>Geovisor Territorial PROEZA</h2>
+    <div id="vPass" style="display:none">
+      <p>Ingresá la contraseña del geovisor para ver el listado.</p>
+      <input type="password" id="pass" placeholder="Contraseña" autocomplete="current-password">
+      <div class="rec"><label class="chk"><input type="checkbox" id="recordar" checked> Recordar en este dispositivo</label></div>
+      <button class="ent" id="btnEntrar">Ingresar</button>
+    </div>
+    <div class="msg" id="msgCarga">Cargando listado…</div>
+    <div class="manual"><a href="#" id="lnkManual">Cargar un archivo Excel manualmente</a>
+      <input type="file" id="archivo" accept=".xlsx,.xls,.csv"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+"use strict";
+/* ================= Reglas operativas (validar con el proyecto) ================= */
+const DIAS_LISTADO_LUNES = 9; // Plantación: con 9 días o más desde el reporte de la empresa entra en el listado semanal
+const HOJAS = ["MACRO","Listado"]; // se usa la primera que exista (o la que tenga "Estado FAO")
+// Nombres de columna aceptados (el primero que exista en el archivo)
+const ALIAS = {
+  "Etapa": ["Etapa de implementación FAO","Etapa de implementación"],
+  "Modelo": ["Modelo implementado","Modelo"]
+};
+
+// Categorías operativas, derivadas de "Estado FAO" (+ días en Plantación)
+const CAT = {
+  FALTA:   {t:"Falta reporte de empresa", tp:"Pendiente de plantación", r:"Empresa", c:"--c-falta"},
+  ESPERAR: {t:"Esperando plazo", r:`Plantación, menos de ${DIAS_LISTADO_LUNES} días`, c:"--c-esperar", soloPlant:true},
+  MONIT:   {t:"A monitorear", r:"Equipo territorial", c:"--c-monitorear"},
+  REPO:    {t:"Monitorear reposición", r:"Equipo territorial", c:"--c-repo"},
+  DESER:   {t:"Posible deserción", r:"Equipo territorial", c:"--c-deser"},
+  SEGUI:   {t:"Hacer seguimiento", r:"No cumple · Empresa", c:"--c-seg"},
+  VERIF:   {t:"Verificado", r:"Pendiente de pago", c:"--c-verif"},
+  NOIMPL:  {t:"No implementado", r:"Modelo no seleccionado", c:"--c-noimpl"},
+  PROCESO: {t:"En proceso", r:"Identificación", c:"--c-proc"},
+  INACT:   {t:"Inactivo", r:"Fuera de gestión", c:"--c-inact"},
+  OTRO:    {t:"Otro estado", r:"Revisar", c:"--c-noimpl"}
+};
+const ORDEN = ["FALTA","ESPERAR","MONIT","REPO","DESER","SEGUI","VERIF","NOIMPL","PROCESO","INACT","OTRO"];
+const CARGA = ["MONIT","REPO","DESER"];
+// Estado FAO normalizado (sin tildes, mayúsculas, sin espacios extra) -> categoría
+const MAPA_ESTADO = {
+  "FALTA REPORTE DE EMPRESA":"FALTA","ESPERANDO PLAZO":"ESPERAR","MONITOREAR":"MONIT","MONITOREAR REPOSICION":"REPO",
+  "VERIFICAR POSIBLE DESERCION":"DESER","HACER SEGUIMIENTO":"SEGUI","VERIFICADO":"VERIF",
+  "NO IMPLEMENTADO":"NOIMPL","EN PROCESO":"PROCESO","INACTIVO":"INACT"
+};
+const CON_DIAS = new Set(["ESPERANDO PLAZO","MONITOREAR","MONITOREAR REPOSICION","VERIFICAR POSIBLE DESERCION"]);
+const colorDe = {};
+const css = getComputedStyle(document.documentElement);
+for (const k of ORDEN) colorDe[k] = css.getPropertyValue(CAT[k].c).trim() || "#888";
+
+/* ================= Utilidades ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const vacio = v => v === null || v === undefined || (typeof v === "string" && (v.trim() === "" || v.trim() === "-"));
+const txt = v => vacio(v) ? "" : String(v).trim();
+const norm = s => txt(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ");
+const titulo = s => s.toLowerCase().replace(/(^|[\s(])(\S)/g, (m,a,b) => a + b.toUpperCase());
+function aFecha(v){
+  if (vacio(v)) return null;
+  if (v instanceof Date) return isNaN(v) ? null : v.getTime();
+  if (typeof v === "number") return Math.round((v - 25569) * 86400000 + new Date().getTimezoneOffset()*60000); // serial Excel
+  const s = String(v).trim();
+  if (!/^\d{4}-\d{2}-\d{2}|^\d{1,2}\/\d{1,2}\/\d{4}/.test(s)) return null;
+  let d;
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) d = new Date(+m[3], +m[2]-1, +m[1]); else d = new Date(s.replace(" ", "T"));
+  return isNaN(d) ? null : d.getTime();
+}
+const fmtF = ms => ms == null ? "—" : new Date(ms).toLocaleDateString("es-PY", {day:"2-digit",month:"2-digit",year:"numeric"});
+function coordOk(lat, lon){
+  lat = +lat; lon = +lon;
+  return isFinite(lat) && isFinite(lon) && lat < -18 && lat > -29 && lon < -53 && lon > -64;
+}
+function motivosDe(s){
+  return txt(s).split(/[;\n]+/).map(x => x.trim().replace(/[.\s]+$/, "")).filter(x => x && x !== "-");
+}
+
+/* ================= Ingesta ================= */
+let DATOS = [], HOY = Date.now(), NOMBRE_ARCHIVO = "", FECHA_ARCHIVO = null, POLI = {}, PTS = {};
+const normCI = v => String(v ?? "").trim().replace(/\.0+$/, "").replace(/[^\dA-Za-z]/g, "");
+
+const col = (f, k) => { for (const n of (ALIAS[k] || [k])) if (n in f && !vacio(f[n])) return f[n]; return null; };
+function ingerir(filas){
+  const out = [];
+  for (const f of filas){
+    const ci = txt(f["Cédula"]);
+    if (!ci && !txt(f["Nombres y Apellidos"])) continue;
+    if (norm(f["Estado del participante"]) !== "ACTIVO") continue; // solo participantes activos
+    const r = {
+      ci, nom: txt(f["Nombres y Apellidos"]) || ("CI " + ci), tel: txt(f["Teléfono"]), sexo: txt(f["Sexo"]),
+      dep: norm(f["Departamento"]), dis: norm(f["Distrito"]), loc: txt(f["Localidad"]), com: txt(f["Comunidad"]),
+      mod: txt(col(f, "Modelo")), emp: txt(f["Empresa"]), lote: txt(f["Lote"]), grp: txt(f["Grupo Implementación"]),
+      etapa: txt(col(f, "Etapa")), efao: txt(f["Estado FAO"]), efaoN: norm(f["Estado FAO"]), epart: txt(f["Estado del participante"]),
+      pago: txt(f["Estado de pago"]), plant: txt(f["Plantado"]), sup: txt(f["Superficie (Ha.)"]),
+      fEmp: aFecha(f["Fecha visita Empresa"]), noRep: txt(f["Fecha visita Empresa"]).toUpperCase() === "NO REPORTADO",
+      fFao: aFecha(f["Fecha de Monitoreo FAO"]), prend: txt(f["% de prendimiento observado al momento del monitoreo"]),
+      emon: txt(f["Estado monitoreo"]).replace(/[^\p{L}\s]/gu, "").replace(/\s+/g, " ").trim(), sit: motivosDe(f["Situación encontrada al momento del monitoreo"]),
+      obs: txt(f["Observación de gabinete"]), etEmp: txt(f["Etapa implementación Empresa"])
+    };
+    r.vlat = +f["Vivienda_Latitud"]; r.vlon = +f["Vivienda_Longitud"];
+    r.plat = +f["Parcela_Latitud"]; r.plon = +f["Parcela_Longitud"];
+    const k = normCI(ci);
+    r.poli = (POLI[k] || []).filter(a => a.length >= 3);
+    r.pts = (PTS[k] || []).filter(p => coordOk(p[0], p[1]));
+    if (!r.pts.length && r.poli.length){ // sin punto: usar el centro del primer polígono como respaldo
+      const a = r.poli[0]; r.pts = [[a.reduce((s,p)=>s+p[0],0)/a.length, a.reduce((s,p)=>s+p[1],0)/a.length]];
+    }
+    r.vOk = coordOk(r.vlat, r.vlon); r.pOk = coordOk(r.plat, r.plon);
+    r.modulo = r.etapa === "Plantación" ? "PLANT" : r.etapa.startsWith("Mantenimiento") ? "MANT" : "OTRA";
+    // Origen de la ubicación de la parcela: punto levantado (KML) > coordenada reportada por la empresa > vivienda
+    r.ubic = r.pts.length ? "kml" : r.pOk ? "empresa" : r.vOk ? "vivienda" : "";
+    [r.lat, r.lon] = r.pts.length ? r.pts[0] : r.pOk ? [r.plat, r.plon] : [r.vlat, r.vlon];
+    r.geo = !!r.ubic;
+    r.debePoli = (r.etapa === "Plantación" && r.efaoN === "VERIFICADO") || r.modulo === "MANT";
+    r.sinPoli = r.debePoli && !r.poli.length && HAY_KML;
+    r.busq = norm(r.nom + " " + r.ci);
+    out.push(r);
+  }
+  return out;
+}
+
+// Recalcula días y categoría con la fecha de hoy (cambia sola con el paso de los días)
+function clasificar(){
+  HOY = Date.now();
+  for (const r of DATOS){
+    r.dias = null; r.diasNeg = false;
+    if (CON_DIAS.has(r.efaoN) && r.fEmp != null){
+      const d = (HOY - r.fEmp) / 86400000;
+      r.diasNeg = d < 0; r.dias = Math.max(0, Math.floor(d));
+    }
+    let c = MAPA_ESTADO[r.efaoN] || "OTRO";
+    // "Esperando plazo" que cumple 9 días durante la semana pasa a "A monitorear", marcado para el próximo listado
+    r.semanal = c === "ESPERAR" && r.dias != null && r.dias >= DIAS_LISTADO_LUNES;
+    if (r.semanal) c = "MONIT";
+    r.cat = c;
+  }
+}
+
+/* ================= Estado de la vista ================= */
+const V = {modulo:"TODAS", mant:"", sel:new Set(), motivo:"", lim:300, f:{q:"",dep:"",dis:"",emp:"",lote:"",mod:""}};
+
+function pasaTerritorio(r){
+  const f = V.f;
+  if (V.modulo !== "TODAS" && r.modulo !== V.modulo) return false;
+  if (V.modulo === "MANT" && V.mant && r.etapa !== V.mant) return false;
+  if (f.dep && r.dep !== f.dep) return false;
+  if (f.dis && r.dis !== f.dis) return false;
+  if (f.emp && r.emp !== f.emp) return false;
+  if (f.lote && r.lote !== f.lote) return false;
+  if (f.mod && r.mod !== f.mod) return false;
+  if (f.q){ for (const w of f.q.split(" ")) if (!r.busq.includes(w)) return false; }
+  return true;
+}
+function pasaSeleccion(r){
+  if (V.sel.size) { if (!V.sel.has(r.cat)) return false; }
+  else if (r.cat === "INACT") return false; // sin selección: todo el territorio activo
+  if (V.motivo && !r.sit.includes(V.motivo)) return false;
+  return true;
+}
+
+/* ================= Mapa ================= */
+let mapa, capaPuntos, capaFoco, capaPoli, marcadorGPS;
+const ZOOM_POLI = 13;
+function pintarPoligonos(){
+  capaPoli.clearLayers();
+  if (!HAY_KML || mapa.getZoom() < ZOOM_POLI) return;
+  const b = mapa.getBounds().pad(0.2);
+  for (const r of FILTRADAS){
+    if (!r.poli.length || !b.contains([r.lat, r.lon])) continue;
+    for (const a of r.poli){
+      L.polygon(a, {color:colorDe[r.cat], weight:2, fillColor:colorDe[r.cat], fillOpacity:.22})
+        .on("click", () => abrirFicha(r, false)).addTo(capaPoli);
+    }
+  }
+}
+function iniciarMapa(){
+  mapa = L.map("mapa", {preferCanvas:true, zoomControl:true}).setView([-24.6, -56.4], 7);
+  const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"});
+  const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom:19, attribution:"Esri World Imagery"});
+  sat.addTo(mapa);
+  L.control.layers({"Satélite":sat, "Cartográfico":osm}, null, {position:"topright"}).addTo(mapa);
+  capaPuntos = L.markerClusterGroup({chunkedLoading:true, disableClusteringAtZoom:15, maxClusterRadius:55, showCoverageOnHover:false,
+    iconCreateFunction: cl => L.divIcon({html:`<div>${cl.getChildCount()}</div>`, className:"mc", iconSize:[40,40]})});
+  mapa.addLayer(capaPuntos);
+  capaPoli = L.layerGroup().addTo(mapa);
+  capaFoco = L.layerGroup().addTo(mapa);
+  mapa.on("moveend", pintarPoligonos);
+  const Gps = L.Control.extend({onAdd(){ const b = L.DomUtil.create("button","btn-mapa leaflet-bar"); b.title="Mi ubicación"; b.innerHTML="◎";
+    L.DomEvent.on(b,"click",e=>{L.DomEvent.stop(e); ubicarme();}); return b; }});
+  new Gps({position:"topleft"}).addTo(mapa);
+  const Ley = L.Control.extend({onAdd(){ const d = L.DomUtil.create("div","leyenda"); d.id="leyenda"; return d; }});
+  new Ley({position:"bottomleft"}).addTo(mapa);
+}
+function ubicarme(){
+  if (!navigator.geolocation) return alert("Este dispositivo no permite ubicación GPS.");
+  navigator.geolocation.getCurrentPosition(p => {
+    const ll = [p.coords.latitude, p.coords.longitude];
+    if (marcadorGPS) mapa.removeLayer(marcadorGPS);
+    marcadorGPS = L.circleMarker(ll, {radius:8, color:"#fff", weight:3, fillColor:"#1a73e8", fillOpacity:1}).addTo(mapa).bindTooltip("Estás aquí");
+    mapa.setView(ll, 14);
+  }, () => alert("No se pudo obtener la ubicación. Revisá el permiso de ubicación del navegador."), {enableHighAccuracy:true, timeout:15000});
+}
+let ultimaFirma = "";
+function pintarMapa(filas){
+  const firma = filas.length + "|" + (filas[0]?.ci||"") + "|" + (filas[filas.length-1]?.ci||"") + "|" + [...V.sel].join() + V.motivo;
+  if (firma === ultimaFirma) return;
+  ultimaFirma = firma;
+  capaPuntos.clearLayers();
+  const ms = [];
+  for (const r of filas){
+    if (!r.geo) continue;
+    const m = L.circleMarker([r.lat, r.lon], {radius:6.5, weight:1.5, color:"#fff", fillColor:colorDe[r.cat], fillOpacity:.95});
+    m.on("click", () => abrirFicha(r, false));
+    m.bindTooltip(esc(r.nom), {direction:"top", offset:[0,-6]});
+    ms.push(m);
+  }
+  capaPuntos.addLayers(ms);
+  pintarPoligonos();
+  if (ms.length){
+    const b = L.latLngBounds(filas.filter(r=>r.geo).map(r => [r.lat, r.lon]));
+    if (b.isValid()) mapa.fitBounds(b, {padding:[25,25], maxZoom:14});
+  }
+  const presentes = ORDEN.filter(k => filas.some(r => r.cat === k));
+  const ley = document.getElementById("leyenda");
+  if (ley) ley.innerHTML = presentes.map(k => `<div><i style="background:${colorDe[k]}"></i>${esc(etiqueta(k))}</div>`).join("");
+}
+
+/* ================= Render ================= */
+const etiqueta = k => (k === "FALTA" && V.modulo === "PLANT") ? CAT.FALTA.tp : CAT[k].t;
+
+function render(){
+  const terr = DATOS.filter(pasaTerritorio);
+  // Tarjetas (conteo de participantes únicos por categoría, con los filtros territoriales)
+  const cnt = {}; let sem = 0, desSin = 0, desCon = 0;
+  for (const r of terr){ cnt[r.cat] = (cnt[r.cat]||0) + 1; if (r.semanal) sem++;
+    if (r.cat === "DESER"){ if (r.plant === "SI") desCon++; else desSin++; } }
+  const cats = ORDEN.filter(k => !(CAT[k].soloPlant && V.modulo === "MANT") && (!["OTRO","PROCESO","INACT","NOIMPL"].includes(k) || cnt[k]));
+  $("#tarjetas").innerHTML = cats.map(k => {
+    let x = "";
+    if (k === "MONIT" && sem) x = `<div class="x"><span class="chip sem">${sem} para el próximo listado</span></div>`;
+    if (k === "DESER" && (desSin||desCon)) x = `<div class="x">${desSin} sin plantar · ${desCon} plantados</div>`;
+    return `<button class="tj ${V.sel.has(k)?"on":""} ${cnt[k]?"":"vacia"}" data-k="${k}" style="--c:${colorDe[k]}">
+      <div class="n">${(cnt[k]||0).toLocaleString("es-PY")}</div><div class="t">${esc(etiqueta(k))}</div><div class="r">${esc(CAT[k].r)}</div>${x}</button>`;
+  }).join("");
+  $("#nCarga").textContent = CARGA.reduce((a,k) => a + (cnt[k]||0), 0).toLocaleString("es-PY");
+  $("#btnCarga").classList.toggle("on", V.sel.size === CARGA.length && CARGA.every(k => V.sel.has(k)));
+
+  // Motivos de no cumplimiento (cuando se miran categorías con fiscalización que no cumple)
+  const verMot = V.sel.has("SEGUI") || V.sel.has("REPO");
+  const filasSel0 = terr.filter(r => V.sel.size ? V.sel.has(r.cat) : r.cat !== "INACT");
+  if (verMot){
+    const mc = {};
+    for (const r of filasSel0) for (const m of r.sit) mc[m] = (mc[m]||0) + 1;
+    const top = Object.entries(mc).sort((a,b) => b[1]-a[1]).slice(0, 8);
+    $("#motivos").style.display = top.length ? "block" : "none";
+    $("#motivos").innerHTML = `<h4>Motivos de no cumplimiento</h4>` + top.map(([m,n]) =>
+      `<button class="mot ${V.motivo===m?"on":""}" data-m="${esc(m)}"><span>${esc(m)}</span><span>${n}</span></button>`).join("");
+  } else { $("#motivos").style.display = "none"; V.motivo = ""; }
+
+  const filas = terr.filter(pasaSeleccion).sort((a,b) => ((b.dias??-1) - (a.dias??-1)) || a.nom.localeCompare(b.nom));
+  FILTRADAS = filas;
+  const sinGeo = filas.filter(r => !r.geo).length, sinPoli = filas.filter(r => r.sinPoli).length;
+  $("#tLista").textContent = `${filas.length.toLocaleString("es-PY")} participantes` +
+    [sinGeo ? `${sinGeo} sin coordenadas` : "", sinPoli ? `${sinPoli} sin polígono` : ""].filter(Boolean).map(x => ` · ${x}`).join("");
+  $("#nTab").textContent = filas.length.toLocaleString("es-PY");
+  const vis = filas.slice(0, V.lim);
+  $("#lista").innerHTML = vis.map((r,i) => {
+    const extra = [];
+    if (r.semanal) extra.push(`<span class="chip sem">Próximo listado</span>`);
+    if (r.sinPoli) extra.push(`<span class="chip alerta">Sin polígono</span>`);
+    if (r.diasNeg) extra.push(`<span class="chip alerta">Fecha de reporte posterior a hoy</span>`);
+    if (r.cat === "DESER") extra.push(`<span class="chip" style="--c:#999">${r.plant==="SI"?"Plantado":"Sin plantar"}</span>`);
+    return `<div class="fila" data-i="${i}"><span class="pt" style="background:${colorDe[r.cat]}"></span>
+      <div><div class="nm">${esc(r.nom)}</div>
+      <div class="meta">${esc(titulo(r.dis))} · ${esc(r.com || r.loc)} · ${esc(r.emp)}</div>
+      <div class="est"><span class="chip" style="--c:${colorDe[r.cat]}">${esc(etiqueta(r.cat))}</span> <span style="color:var(--suave)">${esc(r.etapa)}</span> ${extra.join(" ")}</div></div>
+      ${r.dias != null ? `<div class="dias"><b>${r.dias}</b>días</div>` : ""}</div>`;
+  }).join("") + (filas.length > V.lim ? `<button class="mas" id="btnMas">Mostrar ${Math.min(300, filas.length - V.lim)} más</button>` : "")
+    + (!filas.length ? `<p style="padding:20px;color:var(--suave);text-align:center">Sin participantes para esta selección.</p>` : "");
+  pintarMapa(filas);
+}
+let FILTRADAS = [];
+
+function abrirFicha(r, volar = true){
+  const c = colorDe[r.cat];
+  const fila = (k, v) => vacio(v) ? "" : `<dt>${k}</dt><dd>${esc(v)}</dd>`;
+  const nav = (lat, lon) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+  $("#ficha").style.setProperty("--c", c);
+  $("#ficha").innerHTML = `
+    <div class="fh"><button class="cerrar" id="fCerrar" aria-label="Cerrar">×</button>
+      <h2>${esc(r.nom)}</h2>
+      <div style="margin-top:5px"><span class="chip" style="--c:${c}">${esc(etiqueta(r.cat))}</span>
+      ${r.semanal ? '<span class="chip sem">Próximo listado</span>' : ""}
+      ${r.dias != null ? `<b style="margin-left:6px">${r.dias} días</b> <span style="color:var(--suave);font-size:12px">desde el reporte</span>` : ""}</div>
+    </div>
+    <div class="fb">
+      <div class="acc">
+        ${r.pts.length > 1 ? r.pts.map((p,i) => `<a class="pri" target="_blank" rel="noopener" href="${nav(p[0], p[1])}">Cómo llegar a parcela ${i+1}</a>`).join("")
+          : r.pts.length ? `<a class="pri" target="_blank" rel="noopener" href="${nav(r.pts[0][0], r.pts[0][1])}">Cómo llegar a la parcela</a>`
+          : r.pOk ? `<a class="pri" target="_blank" rel="noopener" href="${nav(r.plat, r.plon)}">Cómo llegar a la parcela</a>` : ""}
+        ${r.vOk ? `<a ${(r.pts.length || r.pOk) ? "" : 'class="pri"'} target="_blank" rel="noopener" href="${nav(r.vlat, r.vlon)}">Ir a la vivienda</a>` : ""}
+        ${r.tel.replace(/\D/g,"").length >= 6 ? `<a href="tel:${esc(r.tel.replace(/[^\d+]/g, ""))}">Llamar</a>` : ""}
+      </div>
+      <h3>Participante</h3><dl>${fila("Cédula", r.ci)}${fila("Teléfono", r.tel)}${fila("Estado", r.epart)}</dl>
+      <h3>Ubicación</h3><dl>${fila("Departamento", titulo(r.dep))}${fila("Distrito", titulo(r.dis))}${fila("Localidad", r.loc)}${fila("Comunidad", r.com)}
+        <dt>Parcela</dt><dd>${r.poli.length ? `Polígono levantado${r.poli.length > 1 ? ` (${r.poli.length} parcelas)` : ""}`
+          : r.ubic === "empresa" ? "Punto reportado por la empresa" : "Sin coordenadas de parcela"}
+          ${r.sinPoli ? ' <span class="chip alerta">Sin polígono</span>' : ""}</dd></dl>
+      <h3>Implementación</h3><dl>${fila("Empresa", r.emp)}${fila("Lote", r.lote)}${fila("Modelo", r.mod)}${fila("Grupo", r.grp)}${fila("Superficie (ha)", r.sup)}${fila("Plantado", r.plant)}</dl>
+      <h3>Situación operativa</h3><dl>${fila("Etapa", r.etapa)}${fila("Estado FAO", r.efao)}${fila("Estado de pago", r.pago)}
+        <dt>Reporte empresa</dt><dd>${r.noRep ? "No reportado" : fmtF(r.fEmp)}${r.diasNeg ? ' <span class="chip alerta">posterior a hoy</span>' : ""}</dd>
+        <dt>Fiscalización FAO</dt><dd>${fmtF(r.fFao)}</dd>${fila("Resultado", r.emon)}${fila("% prendimiento", r.prend)}</dl>
+      ${r.sit.length ? `<h3>Situación encontrada</h3><ul>${r.sit.map(m => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
+      ${r.obs ? `<h3>Observación de gabinete</h3><div style="font-size:13px;white-space:pre-line">${esc(r.obs)}</div>` : ""}
+    </div>`;
+  $("#ficha").classList.add("on");
+  $("#fCerrar").onclick = cerrarFicha;
+  capaFoco.clearLayers();
+  if (r.geo){
+    for (const a of r.poli) L.polygon(a, {color:"#fff", weight:4, fill:false}).addTo(capaFoco), L.polygon(a, {color:c, weight:2.5, fillOpacity:.15}).addTo(capaFoco);
+    const parcelas = r.pts.length ? r.pts : r.pOk ? [[r.plat, r.plon]] : [];
+    parcelas.forEach((p, i) => L.circleMarker(p, {radius:13, color:c, weight:3, fill:false}).addTo(capaFoco).bindTooltip(parcelas.length > 1 ? `Parcela ${i+1}` : "Parcela"));
+    if (r.vOk) L.circleMarker([r.vlat, r.vlon], {radius:6, color:"#333", weight:2, fillColor:"#ffd400", fillOpacity:1}).addTo(capaFoco).bindTooltip("Vivienda");
+    if (parcelas.length && r.vOk) L.polyline([[r.vlat, r.vlon], parcelas[0]], {color:"#ffd400", weight:2, dashArray:"4 5"}).addTo(capaFoco);
+    if (volar){
+      mostrarTab("mapa");
+      const pts = [...parcelas, ...r.poli.flat()];
+      if (pts.length > 1) mapa.fitBounds(L.latLngBounds(pts), {maxZoom:17, padding:[40,40]}); else mapa.setView([r.lat, r.lon], 16);
+    }
+  }
+}
+function cerrarFicha(){ $("#ficha").classList.remove("on"); capaFoco.clearLayers(); }
+
+function llenarSelect(id, campo, rotulo, fmt = x => x){
+  // Filtros encadenados: las opciones de cada filtro dependen de lo elegido en los demás
+  const otros = ["dep","dis","emp","lote","mod"].filter(k => k !== campo && V.f[k]);
+  const base = DATOS.filter(r => otros.every(k => r[k] === V.f[k]) &&
+    (V.modulo === "TODAS" || r.modulo === V.modulo) && (V.modulo !== "MANT" || !V.mant || r.etapa === V.mant));
+  const vals = [...new Set(base.map(r => r[campo]).filter(Boolean))].sort((a,b) => a.localeCompare(b, "es", {numeric:true}));
+  const el = $(id), actual = V.f[campo];
+  el.innerHTML = `<option value="">${rotulo}</option>` + vals.map(v => `<option value="${esc(v)}">${esc(fmt(v))}</option>`).join("");
+  el.value = vals.includes(actual) ? actual : "";
+  V.f[campo] = el.value;
+  el.style.fontWeight = el.value ? "600" : "";
+}
+function prepararFiltros(){
+  llenarSelect("#fDep", "dep", "Departamento: todos", titulo);
+  llenarSelect("#fDis", "dis", "Distrito: todos", titulo);
+  llenarSelect("#fEmp", "emp", "Empresa: todas");
+  llenarSelect("#fLote", "lote", "Lote: todos", v => v.startsWith("Lote") ? v : "Lote " + v);
+  llenarSelect("#fMod", "mod", "Modelo: todos");
+}
+
+function exportar(){
+  const cols = [["Nombre","nom"],["Cédula","ci"],["Teléfono","tel"],["Departamento","dep"],["Distrito","dis"],["Localidad","loc"],["Comunidad","com"],
+    ["Empresa","emp"],["Lote","lote"],["Modelo","mod"],["Etapa","etapa"],["Estado FAO","efao"],["Categoría geovisor",r=>etiqueta(r.cat)],
+    ["Días desde reporte",r=>r.dias ?? ""],["Próximo listado",r=>r.semanal?"SI":""],["Fecha reporte empresa",r=>r.fEmp?fmtF(r.fEmp):""],
+    ["Fecha fiscalización FAO",r=>r.fFao?fmtF(r.fFao):""],["Ubicación parcela",r=>({kml:"Levantada",empresa:"Reportada por empresa",vivienda:"Solo vivienda"})[r.ubic]||""],["Sin polígono",r=>r.sinPoli?"SI":""],["Situación encontrada",r=>r.sit.join("; ")],["Observación de gabinete","obs"],
+    ["Parcela lat","plat"],["Parcela lon","plon"],["Vivienda lat","vlat"],["Vivienda lon","vlon"]];
+  const q = v => { v = String(v ?? ""); return /[;"\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v; };
+  const lineas = [cols.map(c => c[0]).join(";")].concat(FILTRADAS.map(r => cols.map(([,k]) => q(typeof k === "function" ? k(r) : r[k])).join(";")));
+  const blob = new Blob(["﻿" + lineas.join("\r\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `geovisor_${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+function mostrarTab(t){
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  $("#panel").classList.toggle("on", t === "lista");
+  if (t === "mapa") setTimeout(() => mapa.invalidateSize(), 50);
+}
+
+/* ================= Carga del archivo (y memoria local del último listado) ================= */
+function guardarLocal(filas){
+  try {
+    const req = indexedDB.open("geovisor_proeza", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("k");
+    req.onsuccess = () => { try { const tx = req.result.transaction("k","readwrite");
+      tx.objectStore("k").put({filas, poli:POLI, pts:PTS, nombre:NOMBRE_ARCHIVO, fecha:FECHA_ARCHIVO}, "ultimo"); } catch(e){} };
+  } catch(e){}
+}
+function leerLocal(){
+  return new Promise(res => {
+    try {
+      const req = indexedDB.open("geovisor_proeza", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("k");
+      req.onsuccess = () => { try { const g = req.result.transaction("k").objectStore("k").get("ultimo");
+        g.onsuccess = () => res(g.result || null); g.onerror = () => res(null); } catch(e){ res(null); } };
+      req.onerror = () => res(null);
+    } catch(e){ res(null); }
+  });
+}
+let HAY_KML = false;
+function iniciarCon(filas, nombre, fecha, poli, pts){
+  POLI = poli || {}; PTS = pts || {}; HAY_KML = Object.keys(POLI).length > 0;
+  DATOS = ingerir(filas);
+  if (!DATOS.length) throw new Error("No se encontraron participantes activos en el archivo.");
+  NOMBRE_ARCHIVO = nombre; FECHA_ARCHIVO = fecha;
+  clasificar(); prepararFiltros(); ultimaFirma = "";
+  $("#subt").textContent = `${nombre} · días calculados al ${fmtF(HOY)}`;
+  $("#carga").style.display = "none";
+  setTimeout(() => { mapa.invalidateSize(); render(); }, 30);
+}
+async function leerArchivo(file){
+  const msg = $("#msgCarga"); msg.className = "msg"; msg.textContent = "Procesando…";
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), {type:"array", cellDates:true});
+    const nombreHoja = HOJAS.find(h => wb.Sheets[h]) || wb.SheetNames.find(h => (XLSX.utils.sheet_to_json(wb.Sheets[h], {header:1, range:0})[0] || []).includes("Estado FAO")) || wb.SheetNames[0];
+    const hoja = wb.Sheets[nombreHoja];
+    const filas = XLSX.utils.sheet_to_json(hoja, {defval:null, raw:true});
+    const serial = filas.map(f => { const o = {}; for (const k in f){ const v = f[k]; o[k] = v instanceof Date ? v.toISOString() : v; } return o; });
+    iniciarCon(serial, file.name, file.lastModified);
+    guardarLocal(serial);
+  } catch(e){ msg.className = "msg err"; msg.textContent = "No se pudo leer el archivo: " + e.message; }
+}
+
+/* ================= Datos publicados (datos.enc, cifrado) ================= */
+const URL_DATOS = "datos.enc";
+let REMOTO = null, ULTIMO_CHEQUEO = 0, GENERADO = null;
+const deB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function descifrar(env, pass){
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name:"PBKDF2", salt:deB64(env.salt), iterations:env.iter, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+  const gz = await crypto.subtle.decrypt({name:"AES-GCM", iv:deB64(env.iv)}, key, deB64(env.data));
+  const txt = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  return JSON.parse(txt);
+}
+const passGuardada = () => { try { return localStorage.getItem("geovisor_pass") || ""; } catch(e){ return ""; } };
+function guardarPass(p){ try { if ($("#recordar").checked) localStorage.setItem("geovisor_pass", p); } catch(e){} }
+async function bajarRemoto(){
+  const r = await fetch(URL_DATOS + "?t=" + Date.now(), {cache:"no-store"});
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+async function abrirConPass(pass){
+  const p = await descifrar(REMOTO, pass);
+  GENERADO = p.generado;
+  iniciarCon(p.filas, "Listado del " + fmtF(Date.parse(p.generado)), p.generado, p.poli, p.pts);
+  guardarLocal(p.filas);
+  return p;
+}
+function pedirPass(mensaje){
+  $("#carga").style.display = "flex"; $("#vPass").style.display = "block";
+  $("#msgCarga").className = mensaje ? "msg err" : "msg"; $("#msgCarga").textContent = mensaje || "";
+  setTimeout(() => $("#pass").focus(), 50);
+}
+async function chequearActualizacion(){
+  if (!REMOTO || Date.now() - ULTIMO_CHEQUEO < 10*60000) return;
+  ULTIMO_CHEQUEO = Date.now();
+  try { const env = await bajarRemoto(); if (env.data !== REMOTO.data){ REMOTO = env; const pw = passGuardada(); if (pw) await abrirConPass(pw); } } catch(e){}
+}
+
+/* ================= Eventos ================= */
+function eventos(){
+  $("#archivo").addEventListener("change", e => e.target.files[0] && leerArchivo(e.target.files[0]));
+  $("#btnCambiar").onclick = () => { ULTIMO_CHEQUEO = 0; chequearActualizacion(); };
+  $("#lnkManual").onclick = e => { e.preventDefault(); $("#archivo").value = ""; $("#archivo").click(); };
+  const entrar = async () => {
+    const pw = $("#pass").value; if (!pw) return;
+    $("#msgCarga").className = "msg"; $("#msgCarga").textContent = "Abriendo…";
+    try { await abrirConPass(pw); guardarPass(pw); $("#pass").value = ""; }
+    catch(e){ pedirPass("Contraseña incorrecta."); }
+  };
+  $("#btnEntrar").onclick = entrar;
+  $("#pass").addEventListener("keydown", e => { if (e.key === "Enter") entrar(); });
+  $("#segModulo").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    V.modulo = b.dataset.m; document.querySelectorAll("#segModulo button").forEach(x => x.classList.toggle("on", x === b));
+    $("#segMant").style.display = V.modulo === "MANT" ? "inline-flex" : "none";
+    if (V.modulo === "MANT") V.sel.delete("ESPERAR");
+    prepararFiltros(); V.lim = 300; render(); };
+  $("#segMant").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    V.mant = b.dataset.s; document.querySelectorAll("#segMant button").forEach(x => x.classList.toggle("on", x === b)); prepararFiltros(); render(); };
+  $("#tarjetas").onclick = e => { const b = e.target.closest(".tj"); if (!b) return;
+    const k = b.dataset.k; V.sel.has(k) ? V.sel.delete(k) : V.sel.add(k); V.motivo = ""; V.lim = 300; cerrarFicha(); render(); };
+  $("#btnCarga").onclick = () => { const on = V.sel.size === CARGA.length && CARGA.every(k => V.sel.has(k));
+    V.sel = on ? new Set() : new Set(CARGA); V.motivo = ""; V.lim = 300; render(); };
+  $("#motivos").onclick = e => { const b = e.target.closest(".mot"); if (!b) return; V.motivo = V.motivo === b.dataset.m ? "" : b.dataset.m; render(); };
+  let t; $("#fBuscar").oninput = e => { clearTimeout(t); t = setTimeout(() => { V.f.q = norm(e.target.value); V.lim = 300; render(); }, 250); };
+  for (const [id, k] of [["#fDep","dep"],["#fDis","dis"],["#fEmp","emp"],["#fLote","lote"],["#fMod","mod"]])
+    $(id).onchange = e => { V.f[k] = e.target.value; prepararFiltros(); V.lim = 300; render(); };
+  $("#btnLimpiar").onclick = () => { V.f = {q:"",dep:"",dis:"",emp:"",lote:"",mod:""}; $("#fBuscar").value = ""; prepararFiltros(); render(); };
+  $("#togFiltros").onclick = () => $("#filtros").classList.toggle("abierto");
+  $("#lista").onclick = e => { if (e.target.id === "btnMas"){ V.lim += 300; render(); return; }
+    const f = e.target.closest(".fila"); if (f) abrirFicha(FILTRADAS[+f.dataset.i], true); };
+  $("#btnExport").onclick = exportar;
+  $("#tabs").onclick = e => { const b = e.target.closest("button"); if (b) mostrarTab(b.dataset.t); };
+  // Al volver a la app (otro día), recalcular los días
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && DATOS.length){ clasificar(); ultimaFirma = ""; render(); chequearActualizacion(); } });
+}
+
+/* ================= Inicio ================= */
+(async function(){
+  if (!window.L || !window.XLSX){ $("#msgCarga").className = "msg err"; $("#msgCarga").textContent = "Se necesita conexión a internet la primera vez para cargar el mapa."; }
+  iniciarMapa(); eventos();
+  try {
+    REMOTO = await bajarRemoto(); ULTIMO_CHEQUEO = Date.now();
+    const pw = passGuardada();
+    if (pw){ try { await abrirConPass(pw); return; } catch(e){ try { localStorage.removeItem("geovisor_pass"); } catch(_){} } }
+    pedirPass("");
+  } catch(e){
+    // Sin conexión o sin datos publicados: usar el último listado guardado en el dispositivo
+    const prev = await leerLocal();
+    if (prev && prev.filas){
+      try { iniciarCon(prev.filas, (prev.nombre || "Último listado") + " (sin conexión)", prev.fecha, prev.poli, prev.pts); return; } catch(_){}
+    }
+    $("#msgCarga").className = "msg err";
+    $("#msgCarga").textContent = "No se pudo descargar el listado. Revisá la conexión a internet e intentá de nuevo.";
+  }
+})();
+window.__geovisor = {iniciarCon, V, render, get datos(){ return DATOS; }};
+</script>
+</body>
+</html>
